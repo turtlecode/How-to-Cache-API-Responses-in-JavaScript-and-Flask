@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weather Client Cache Demo</title>
+</head>
+<body>
+<h1>London Weather</h1>
+<div id="weather">Loading...</div>
+
+<script>
+// Client-side cache
+let clientCache = {
+    data: null,
+    expiry: 0
+};
+
+async function fetchWeather() {
+    const currentTime = Date.now();
+
+    // If client cache is still valid, use it
+    if (clientCache.data && currentTime < clientCache.expiry) {
+        document.getElementById('weather').innerText =
+            `Temp: ${clientCache.data.temperature}°C, Condition: ${clientCache.data.condition} (from client cache)`;
+        return;
+    }
+
+    // Cache expired → fetch new data from server
+    const response = await fetch('/api/weather');
+    const data = await response.json();
+
+    // Read Cache-Control header for max-age
+    const cacheControl = response.headers.get('Cache-Control');
+    let maxAge = 0;
+    if (cacheControl && cacheControl.includes('max-age')) {
+        maxAge = parseInt(cacheControl.split('max-age=')[1]);
+    }
+
+    // Update client cache
+    clientCache.data = data;
+    clientCache.expiry = currentTime + maxAge * 1000;
+
+    // Display result
+    document.getElementById('weather').innerText =
+        `Temp: ${data.temperature}°C, Condition: ${data.condition} (${data.source})`;
+}
+
+// Fetch every 5 seconds
+setInterval(fetchWeather, 5000);
+fetchWeather(); // initial load
+</script>
+</body>
+</html>
